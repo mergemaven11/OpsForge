@@ -1,6 +1,5 @@
 import { type ReactNode, createContext, useContext, useState } from 'react';
 import { ClerkProvider, Show, SignIn, SignUp } from '@clerk/react';
-import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
@@ -33,15 +32,11 @@ import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const clerkPubKey = publishableKeyFromHost(
-  window.location.hostname,
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
-);
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim();
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 function stripBase(path: string): string {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
 }
-if (!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file');
 
 const clerkAppearance = {
   theme: shadcn,
@@ -237,11 +232,12 @@ function IncidentList({ incidents, limit }: { incidents: Incident[]; limit?: num
 function PageIntro({ state, note }: { state: DemoState; note?: string }) { return <div className="callout" style={{ marginBottom: 16 }}><strong>SIMULATION ONLY</strong> · {note || state.simulationLabel} · Generated {fmt(state.generatedAt)}. No live infrastructure is connected.</div>; }
 
 function Landing() {
+  if (!clerkPubKey) return <LandingPage />;
   return <><Show when="signed-in"><Redirect to="/workspace" /></Show><Show when="signed-out"><LandingPage /></Show></>;
 }
 function LandingPage() {
   return <div className="landing">
-    <nav className="landing-nav"><Brand /><div className="landing-links"><Link href="/architecture">Architecture</Link><Link href="/sign-in">Sign in</Link><Link href="/sign-up" className="button small">Create account <ArrowRight size={13} /></Link></div></nav>
+    <nav className="landing-nav"><Brand /><div className="landing-links"><Link href="/architecture">Architecture</Link>{clerkPubKey ? <><Link href="/sign-in">Sign in</Link><Link href="/sign-up" className="button small">Create account <ArrowRight size={13} /></Link></> : <Link href="/workspace" className="button small">Open demo <ArrowRight size={13} /></Link>}</div></nav>
     <section className="hero"><div><div className="hero-kicker">Reliability engineering, made inspectable</div><h1>Failure is a <em>signal.</em><br />Recovery is a craft.</h1><p>Step into an evidence-backed incident desk. Trigger a deterministic failure, trace the signal, and confirm a recovery — all inside an isolated simulation built for engineering conversations.</p>
       <div className="hero-actions"><Link href="/workspace" className="button">Launch recruiter demo <ArrowRight size={15} /></Link><Link href="/architecture" className="button secondary">Explore the system</Link></div>
       <div style={{ marginTop: 19, color: '#899991', font: '10px var(--app-font-mono)' }}>NO SIGN-IN REQUIRED · NO LIVE INFRASTRUCTURE</div>
@@ -462,13 +458,11 @@ function Architecture() {
   : query.isLoading ? <LoadingState /> : <ErrorState retry={() => void query.refetch()} />}
   </main>;
 }
-function SignInPage() { return <div className="auth-wrap"><div><Brand /><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div></div>; }
-function SignUpPage() { return <div className="auth-wrap"><div><Brand /><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div></div>; }
+function SignInPage() { if (!clerkPubKey) return <Redirect to="/workspace" />; return <div className="auth-wrap"><div><Brand /><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div></div>; }
+function SignUpPage() { if (!clerkPubKey) return <Redirect to="/workspace" />; return <div className="auth-wrap"><div><Brand /><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div></div>; }
 function Router() {
   const [, setLocation] = useLocation();
-  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}
-    localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to your OpsForge account' } }, signUp: { start: { title: 'Create your account', subtitle: 'Build your engineering portfolio' } } }}
-    routerPush={(to: string) => setLocation(stripBase(to))} routerReplace={(to: string) => setLocation(stripBase(to), { replace: true })}>
+  const routes = (
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/sign-in/*?" component={SignInPage} />
@@ -483,6 +477,12 @@ function Router() {
       <Route path="/architecture">{() => <Shell><Architecture /></Shell>}</Route>
       <Route component={NotFound} />
     </Switch>
+  );
+  if (!clerkPubKey) return routes;
+  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}
+    localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to your OpsForge account' } }, signUp: { start: { title: 'Create your account', subtitle: 'Build your engineering portfolio' } } }}
+    routerPush={(to: string) => setLocation(stripBase(to))} routerReplace={(to: string) => setLocation(stripBase(to), { replace: true })}>
+    {routes}
   </ClerkProvider>;
 }
 function App() {
