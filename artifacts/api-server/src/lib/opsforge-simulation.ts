@@ -606,7 +606,8 @@ export function remediateIncident(
   }
 
   const rule = failureRules[incident.causeType as FailureType];
-  if (rule.actionId !== actionId) {
+  const diagnosis = investigateIncident(state, incidentId);
+  if (rule.actionId !== actionId || !diagnosis?.actions.some((action) => action.id === actionId)) {
     throw new InvalidSimulationActionError(
       "That remediation action does not match the recorded evidence.",
     );
