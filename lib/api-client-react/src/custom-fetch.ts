@@ -8,6 +8,14 @@ export type BodyType<T> = T;
 
 export type AuthTokenGetter = () => Promise<string | null> | string | null;
 
+export type FetchTransport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+let fetchTransport: FetchTransport | null = null;
+
+export function setFetchTransport(transport: FetchTransport | null): void {
+  fetchTransport = transport;
+}
+
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
@@ -360,7 +368,7 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
-  const response = await fetch(input, { ...init, method, headers });
+  const response = await (fetchTransport ?? fetch)(input, { ...init, method, headers });
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

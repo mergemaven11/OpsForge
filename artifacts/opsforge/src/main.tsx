@@ -1,9 +1,13 @@
+import { setFetchTransport } from '@workspace/api-client-react';
 import { createRoot } from 'react-dom/client';
 
 import App from './App';
+import { createStaticDemoFetch } from './lib/static-demo-api';
 import { ErrorBoundary } from '@/components/error-boundary';
 
 import './index.css';
+
+setFetchTransport(createStaticDemoFetch());
 
 document.documentElement.classList.add('dark');
 

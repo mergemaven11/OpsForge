@@ -18,6 +18,8 @@ Each browser receives an opaque signed, HTTP-only demo-session cookie. PostgreSQ
 
 All metrics, services, containers, logs, incidents, evidence, and recovery results are simulated. No cloud credentials or external service keys are used by the simulation.
 
+On static hosts, the public demo falls back to the same simulation engine in the browser when the API is unavailable. State is isolated by environment within the current page and resets on reload. A responding API continues to provide PostgreSQL-backed session persistence.
+
 ## API surface
 
 The source contract is `lib/api-spec/openapi.yaml`; regenerate the React Query client and server Zod validators after edits with:

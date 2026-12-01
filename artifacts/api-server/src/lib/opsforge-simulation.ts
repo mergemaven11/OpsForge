@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type {
   DemoState,
   Environment,
@@ -337,12 +336,12 @@ function addLog(
   timestamp = new Date(),
 ): DemoState["logs"][number] {
   return {
-    id: `log-${randomUUID()}`,
+    id: `log-${crypto.randomUUID()}`,
     timestamp,
     level,
     service,
     message,
-    correlationId: `corr-${randomUUID().slice(0, 12)}`,
+    correlationId: `corr-${crypto.randomUUID().slice(0, 12)}`,
     incidentId,
     details: JSON.stringify(details),
   };
@@ -416,7 +415,7 @@ export function injectFailure(
 
   const rule = failureRules[failureType];
   const now = new Date();
-  const incidentId = `inc-${randomUUID()}`;
+  const incidentId = `inc-${crypto.randomUUID()}`;
   const impactedServices = rule.serviceIds.map((id) => serviceNames[id] ?? id);
   const incident: Incident = {
     id: incidentId,
