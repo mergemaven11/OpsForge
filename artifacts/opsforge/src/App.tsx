@@ -117,7 +117,7 @@ function downloadPostmortem(data: Investigation) {
     '',
     '## Root-cause hypotheses',
     ...(data.hypotheses.length
-      ? data.hypotheses.map((item) => `- ${item.rank}. ${item.cause} — ${pct(item.confidence)} rule-match score; evidence: ${item.evidenceIds.join(', ')}`)
+      ? data.hypotheses.map((item) => `- ${item.rank}. ${item.cause} — ${pct(item.confidence * 100)} rule-match score; evidence: ${item.evidenceIds.join(', ')}`)
       : ['- No hypothesis met the evidence rule.']),
     '',
     '## Diagnostic note',
@@ -362,7 +362,7 @@ function IncidentDetail({ incidentId }: { incidentId?: string }) {
       </div>
       <div>
         <section className="panel"><div className="panel-title"><h2>Ranked root-cause analysis</h2><span>EVIDENCE-BACKED</span></div>
-          <div style={{ padding: 17 }}>{data.hypotheses.length ? data.hypotheses.map((h) => <div key={h.rank} style={{ padding: '0 0 15px', marginBottom: 15, borderBottom: '1px solid hsl(var(--border))' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 9 }}><strong style={{ fontSize: 11 }}>{h.rank}. {h.cause}</strong><span className="mono" style={{ color: 'hsl(var(--primary))', fontSize: 10 }}>{pct(h.confidence)}</span></div><p className="metric-meta" style={{ lineHeight: 1.6, margin: '7px 0' }}>{h.explanation}</p><div className="filters">{h.evidenceIds.map((id) => <span className="badge" key={id}>EVIDENCE {id}</span>)}</div></div>) : <Empty title="No ranked hypotheses returned" />}
+          <div style={{ padding: 17 }}>{data.hypotheses.length ? data.hypotheses.map((h) => <div key={h.rank} style={{ padding: '0 0 15px', marginBottom: 15, borderBottom: '1px solid hsl(var(--border))' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 9 }}><strong style={{ fontSize: 11 }}>{h.rank}. {h.cause}</strong><span className="mono" style={{ color: 'hsl(var(--primary))', fontSize: 10 }}>{pct(h.confidence * 100)}</span></div><p className="metric-meta" style={{ lineHeight: 1.6, margin: '7px 0' }}>{h.explanation}</p><div className="filters">{h.evidenceIds.map((id) => <span className="badge" key={id}>EVIDENCE {id}</span>)}</div></div>) : <Empty title="No ranked hypotheses returned" />}
           <div className="callout">{data.diagnosticNote}</div></div>
         </section>
         <section className="panel" style={{ marginTop: 15 }}><div className="panel-title"><h2>Confirmed remediation</h2><span>REQUIRES EXPLICIT APPROVAL</span></div>
