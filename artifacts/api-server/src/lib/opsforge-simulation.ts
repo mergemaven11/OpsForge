@@ -518,65 +518,66 @@ export function investigateIncident(
 ): Investigation | undefined {
   const incident = state.incidents.find((item) => item.id === incidentId);
   if (!incident) return undefined;
-  if (!incident.causeType || !(incident.causeType in failureRules)) {
-    return {
-      incident,
-      evidence: [],
-      hypotheses: [],
-      actions: [],
-      diagnosticNote:
-        "No deterministic rule matched this incident. No root cause or supporting evidence was inferred.",
-    };
-  }
 
-  const rule = failureRules[incident.causeType as FailureType];
-  const eventLogs = state.logs.filter((log) => log.incidentId === incidentId);
-  const evidence = eventLogs.map((log) => ({
-    id: log.id,
-    source: `Structured log · ${log.service}`,
-    observedAt: log.timestamp,
-    observation: log.message,
-    supports: rule.cause,
-  }));
-  const metric = state.metrics.at(-1);
-  if (metric) {
-    evidence.push({
-      id: `metric-latency-${incidentId}`,
-      source: "Synthetic telemetry · most recent sample",
-      observedAt: metric.timestamp,
-      observation: `Latency ${metric.latencyMs} ms · CPU ${metric.cpu}% · memory ${metric.memory}% · availability ${metric.availability}%.`,
-      supports: "impact-correlation",
+  // The diagnostic engine does not read the injected causeType. Match
+  // observed structured events and service identity against every rule.
+  const events = state.logs.filter((log) => log.incidentId === incidentId);
+  const candidates = Object.values(failureRules).flatMap((rule) => {
+    const matches = events.flatMap((log) => {
+      if (log.level !== "ERROR" && log.level !== "FATAL") return [];
+      if (log.service !== serviceNames[rule.serviceIds[0]]) return [];
+      try {
+        const details = JSON.parse(log.details) as Record<string, unknown> | null;
+        if (!details || details.event !== rule.details.event) return [];
+        const fields = Object.entries(rule.details).filter(([key]) => key !== "event");
+        const matchingFields = fields.filter(([key, value]) => details[key] === value).length;
+        return [{ log, matchingFields, totalFields: fields.length }];
+      } catch {
+        return [];
+      }
     });
-  }
-  const evidenceIds = evidence.map((item) => item.id);
-  const actions: RemediationAction[] = [
-    {
-      id: rule.actionId,
-      label: rule.actionLabel,
-      description: rule.actionDescription,
-      mode: "execute",
-    },
-  ];
+    if (!matches.length) return [];
+    const strength = Math.max(...matches.map((match) =>
+      (2 + match.matchingFields) / (2 + match.totalFields)));
+    return [{ rule, matches, strength }];
+  }).sort((a, b) => b.strength - a.strength || a.rule.cause.localeCompare(b.rule.cause));
 
+  const evidence: Investigation["evidence"] = [];
+  for (const candidate of candidates) {
+    for (const { log } of candidate.matches) {
+      if (evidence.some((item) => item.id === log.id)) continue;
+      evidence.push({
+        id: log.id,
+        source: `Structured log · ${log.service}`,
+        observedAt: log.timestamp,
+        observation: log.message,
+        supports: candidate.rule.cause,
+      });
+    }
+  }
+  // Do not attach current telemetry to historical incidents: the latest
+  // sample may describe a different failure or an already recovered system.
+  const hypotheses: Investigation["hypotheses"] = candidates.map((candidate, index) => ({
+    rank: index + 1,
+    cause: candidate.rule.title,
+    confidence: candidate.strength,
+    evidenceIds: candidate.matches.map(({ log }) => log.id),
+    explanation: "Matched the recorded error event, emitting service and structured diagnostic fields. Score measures rule coverage, not statistical probability.",
+  }));
+  const best = candidates[0];
+  const unambiguous = best && best.strength === 1 &&
+    (!candidates[1] || best.strength > candidates[1].strength);
+  const actions: RemediationAction[] = unambiguous && incident.status !== "resolved"
+    ? [{ id: best.rule.actionId, label: best.rule.actionLabel, description: best.rule.actionDescription, mode: "execute" }]
+    : [];
   return {
     incident,
     evidence,
-    hypotheses:
-      evidence.length > 0
-        ? [
-            {
-              rank: 1,
-              cause: rule.title,
-              confidence: 0.92,
-              evidenceIds,
-              explanation:
-                "The deterministic rule matched the recorded injected-failure event and the affected service telemetry. The score is a rule-match strength, not a statistical probability.",
-            },
-          ]
-        : [],
+    hypotheses,
     actions,
-    diagnosticNote:
-      "Only events recorded in this simulated session are used. If no supporting event is present, the engine returns no hypothesis rather than inventing evidence.",
+    diagnosticNote: candidates.length
+      ? "Diagnosis is derived from incident-scoped structured error events. Remediation requires a complete, unambiguous rule match."
+      : "No supporting diagnostic event matched. No root cause or remediation is inferred.",
   };
 }
 
