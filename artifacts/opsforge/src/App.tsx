@@ -1,6 +1,5 @@
 import { type ReactNode, createContext, useContext, useState } from 'react';
 import { ClerkProvider, Show, SignIn, SignUp } from '@clerk/react';
-import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
@@ -33,15 +32,11 @@ import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const clerkPubKey = publishableKeyFromHost(
-  window.location.hostname,
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
-);
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim();
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 function stripBase(path: string): string {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
 }
-if (!clerkPubKey) throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file');
 
 const clerkAppearance = {
   theme: shadcn,
@@ -159,7 +154,7 @@ function Shell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const { environment, setEnvironment } = useContext(EnvironmentContext);
   const simulation = useSimulation();
-  const activeIncidents = simulation.data?.incidents.filter((incident) => incident.status !== 'resolved').length ?? 0;
+  const activeIncidents = simulation.data?.incidents.filter((incident) => incident.status !== 'resolved').length ?? '—';
   return <div className={`shell${collapsed ? ' is-collapsed' : ''}`}>
     <aside className="sidebar">
       <Brand />
@@ -180,7 +175,7 @@ function Shell({ children }: { children: ReactNode }) {
         <button className="sidebar-toggle" type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} data-testid="button-toggle-sidebar">{collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}</button>
         <div className="crumb"><span>OPSFORGE</span><ChevronRight size={12} /><span>{location.split('/')[1]?.replace('-', ' ') || 'overview'}</span></div>
       </div>
-        <div className="top-actions"><Link href="/incidents" className="incident-notice" aria-label={`${activeIncidents} active simulated incidents`} data-testid="link-incident-notice"><AlertTriangle size={14} /><span>Incidents</span><b>{activeIncidents}</b></Link><span className="sim-tag">Simulation data</span>
+        <div className="top-actions"><Link href="/incidents" className="incident-notice" aria-label={typeof activeIncidents === "number" ? `${activeIncidents} active simulated incidents` : "Incident count unavailable"} data-testid="link-incident-notice"><AlertTriangle size={14} /><span>Incidents</span><b>{activeIncidents}</b></Link><span className="sim-tag">Simulation data</span>
           <select aria-label="Select simulation environment" data-testid="select-environment" className="env-select" value={environment} onChange={(e) => setEnvironment(e.target.value as EnvironmentType)}>
             {Object.values(Environment).map((env) => <option key={env} value={env}>{env.toUpperCase()}</option>)}
           </select>
@@ -237,11 +232,12 @@ function IncidentList({ incidents, limit }: { incidents: Incident[]; limit?: num
 function PageIntro({ state, note }: { state: DemoState; note?: string }) { return <div className="callout" style={{ marginBottom: 16 }}><strong>SIMULATION ONLY</strong> · {note || state.simulationLabel} · Generated {fmt(state.generatedAt)}. No live infrastructure is connected.</div>; }
 
 function Landing() {
+  if (!clerkPubKey) return <LandingPage />;
   return <><Show when="signed-in"><Redirect to="/workspace" /></Show><Show when="signed-out"><LandingPage /></Show></>;
 }
 function LandingPage() {
   return <div className="landing">
-    <nav className="landing-nav"><Brand /><div className="landing-links"><Link href="/architecture">Architecture</Link><Link href="/sign-in">Sign in</Link><Link href="/sign-up" className="button small">Create account <ArrowRight size={13} /></Link></div></nav>
+    <nav className="landing-nav"><Brand /><div className="landing-links"><Link href="/architecture">Architecture</Link>{clerkPubKey ? <><Link href="/sign-in">Sign in</Link><Link href="/sign-up" className="button small">Create account <ArrowRight size={13} /></Link></> : <Link href="/workspace" className="button small">Open demo <ArrowRight size={13} /></Link>}</div></nav>
     <section className="hero"><div><div className="hero-kicker">Reliability engineering, made inspectable</div><h1>Failure is a <em>signal.</em><br />Recovery is a craft.</h1><p>Step into an evidence-backed incident desk. Trigger a deterministic failure, trace the signal, and confirm a recovery — all inside an isolated simulation built for engineering conversations.</p>
       <div className="hero-actions"><Link href="/workspace" className="button">Launch recruiter demo <ArrowRight size={15} /></Link><Link href="/architecture" className="button secondary">Explore the system</Link></div>
       <div style={{ marginTop: 19, color: '#899991', font: '10px var(--app-font-mono)' }}>NO SIGN-IN REQUIRED · NO LIVE INFRASTRUCTURE</div>
@@ -453,19 +449,20 @@ function Reliability() {
   }}</StatePage>;
 }
 function Architecture() {
-  return <StatePage>{(state) => <><PageHeader kicker="SYSTEM / BOUNDARIES" title="Architecture & trust boundary" description="How the incident desk turns a session-scoped simulation into an inspectable recovery story." /><PageIntro state={state} note="This page describes the demonstration architecture and the boundaries of its operational claims." />
+  const query = useSimulation();
+  const state = query.data;
+  return <main className="page"><PageHeader kicker="SYSTEM / BOUNDARIES" title="Architecture & trust boundary" description="How the incident desk turns a session-scoped simulation into an inspectable recovery story." /><div className="callout" style={{ marginBottom: 16 }}>SIMULATION ONLY · Architecture documentation remains available independently of the simulation API.</div>
     <section className="panel"><div className="panel-title"><h2>Request and state path</h2><span>SESSION-ISOLATED</span></div><div className="diagram"><div className="diagram-node"><b>Recruiter browser</b>Environment selection</div><ArrowRight className="diagram-arrow" /><div className="diagram-node"><b>Generated API client</b>Cookie-based requests</div><ArrowRight className="diagram-arrow" /><div className="diagram-node"><b>Demo session</b>Deterministic state</div><ArrowRight className="diagram-arrow" /><div className="diagram-node"><b>Incident desk</b>Evidence → recovery</div></div></section>
     <div className="architecture-grid" style={{ marginTop: 15 }}><section className="panel architecture-card"><LockKeyhole size={18} color="hsl(var(--primary))" /><h3 style={{ marginTop: 13 }}>Session isolation</h3><p>Failures and recovery actions are scoped to the recruiter demo session and selected environment. Reset returns that simulation to its healthy baseline. The frontend does not persist operational state in local storage.</p></section><section className="panel architecture-card"><Network size={18} color="hsl(var(--primary))" /><h3 style={{ marginTop: 13 }}>Evidence correlation</h3><p>Incident investigations return evidence, ranked hypotheses, and supported remediation actions. The interface presents those API results directly and does not fabricate telemetry or recovery claims.</p></section><section className="panel architecture-card"><Database size={18} color="hsl(var(--accent))" /><h3 style={{ marginTop: 13 }}>What is simulated</h3><p>Metrics, service health, containers, incidents, logs, diagnostic evidence, and remediation outcomes are all demonstration data. No cloud provider or production cluster is queried or changed.</p></section><section className="panel architecture-card"><LifeBuoy size={18} color="hsl(var(--accent))" /><h3 style={{ marginTop: 13 }}>Supported controls only</h3><p>Only failure types and remediation actions exposed by the API are actionable. Unsupported execution is shown as unavailable instead of implying a working live control.</p></section></div>
-    <section className="panel" style={{ marginTop: 15 }}><div className="panel-title"><h2>Current response snapshot</h2><span>API RESPONSE · {state.environment.toUpperCase()}</span></div><div className="metric-grid" style={{ padding: '0 16px' }}><MetricCard label="Services returned" value={`${state.services.length}`} meta="Simulation response" icon={Layers3} /><MetricCard label="Containers returned" value={`${state.containers.length}`} meta="Simulation response" icon={Boxes} /><MetricCard label="Incidents returned" value={`${state.incidents.length}`} meta="Simulation response" icon={AlertTriangle} /><MetricCard label="Runbooks returned" value={`${state.runbooks.length}`} meta="Simulation response" icon={FileText} /></div></section>
-  </>}</StatePage>;
+    {state ? <section className="panel" style={{ marginTop: 15 }}><div className="panel-title"><h2>Current response snapshot</h2><span>API RESPONSE · {state.environment.toUpperCase()}</span></div><div className="metric-grid" style={{ padding: '0 16px' }}><MetricCard label="Services returned" value={`${state.services.length}`} meta="Simulation response" icon={Layers3} /><MetricCard label="Containers returned" value={`${state.containers.length}`} meta="Simulation response" icon={Boxes} /><MetricCard label="Incidents returned" value={`${state.incidents.length}`} meta="Simulation response" icon={AlertTriangle} /><MetricCard label="Runbooks returned" value={`${state.runbooks.length}`} meta="Simulation response" icon={FileText} /></div></section>
+  : query.isLoading ? <LoadingState /> : <ErrorState retry={() => void query.refetch()} />}
+  </main>;
 }
-function SignInPage() { return <div className="auth-wrap"><div><Brand /><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div></div>; }
-function SignUpPage() { return <div className="auth-wrap"><div><Brand /><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div></div>; }
+function SignInPage() { if (!clerkPubKey) return <Redirect to="/workspace" />; return <div className="auth-wrap"><div><Brand /><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div></div>; }
+function SignUpPage() { if (!clerkPubKey) return <Redirect to="/workspace" />; return <div className="auth-wrap"><div><Brand /><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div></div>; }
 function Router() {
   const [, setLocation] = useLocation();
-  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}
-    localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to your OpsForge account' } }, signUp: { start: { title: 'Create your account', subtitle: 'Build your engineering portfolio' } } }}
-    routerPush={(to: string) => setLocation(stripBase(to))} routerReplace={(to: string) => setLocation(stripBase(to), { replace: true })}>
+  const routes = (
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/sign-in/*?" component={SignInPage} />
@@ -480,6 +477,12 @@ function Router() {
       <Route path="/architecture">{() => <Shell><Architecture /></Shell>}</Route>
       <Route component={NotFound} />
     </Switch>
+  );
+  if (!clerkPubKey) return routes;
+  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}
+    localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to your OpsForge account' } }, signUp: { start: { title: 'Create your account', subtitle: 'Build your engineering portfolio' } } }}
+    routerPush={(to: string) => setLocation(stripBase(to))} routerReplace={(to: string) => setLocation(stripBase(to), { replace: true })}>
+    {routes}
   </ClerkProvider>;
 }
 function App() {

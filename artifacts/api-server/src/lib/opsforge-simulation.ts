@@ -178,6 +178,8 @@ const runbookDefinitions: DemoState["runbooks"] = Object.values(failureRules).ma
     summary: rule.actionDescription,
     actionId: rule.actionId,
     version: 1,
+    revisions: [],
+    executions: [],
   }),
 );
 
@@ -317,7 +319,11 @@ function buildBaseState(environment: Environment, now: number): DemoState {
     ],
     incidents: [],
     logs: [],
-    runbooks: runbookDefinitions,
+    runbooks: runbookDefinitions.map((runbook) => ({
+      ...runbook,
+      revisions: [{ version: runbook.version, title: runbook.title, summary: runbook.summary, updatedAt: new Date(now) }],
+      executions: [],
+    })),
   };
 }
 
