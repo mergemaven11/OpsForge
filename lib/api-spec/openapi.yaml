@@ -1,0 +1,470 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API for the OpsForge isolated reliability simulation.
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: opsforge
+    description: Isolated, deterministic infrastructure simulation
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /opsforge/demo/state:
+    get:
+      operationId: getOpsforgeDemoState
+      tags: [opsforge]
+      summary: Read the current simulated environment
+      parameters:
+        - in: query
+          name: environment
+          required: true
+          schema:
+            $ref: "#/components/schemas/Environment"
+      responses:
+        "200":
+          description: Current simulation snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoState"
+  /opsforge/demo/failures:
+    post:
+      operationId: injectOpsforgeFailure
+      tags: [opsforge]
+      summary: Inject a deterministic failure into the isolated simulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FailureInput"
+      responses:
+        "201":
+          description: Failure injected and linked incident detected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoState"
+        "409":
+          description: An unresolved failure already exists in this environment
+  /opsforge/incidents/{incidentId}/investigation:
+    get:
+      operationId: getOpsforgeIncidentInvestigation
+      tags: [opsforge]
+      summary: Correlate observed evidence into ranked root-cause hypotheses
+      parameters:
+        - in: path
+          name: incidentId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Evidence-backed incident investigation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Investigation"
+        "404":
+          description: Incident not found in this demo session
+  /opsforge/incidents/{incidentId}/acknowledge:
+    post:
+      operationId: acknowledgeOpsforgeIncident
+      tags: [opsforge]
+      summary: Acknowledge a simulated incident
+      parameters:
+        - in: path
+          name: incidentId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated incident
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "404":
+          description: Incident not found in this demo session
+  /opsforge/incidents/{incidentId}/remediate:
+    post:
+      operationId: remediateOpsforgeIncident
+      tags: [opsforge]
+      summary: Run an explicitly confirmed simulated remediation
+      parameters:
+        - in: path
+          name: incidentId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemediationInput"
+      responses:
+        "200":
+          description: Simulated remediation result and updated environment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemediationResult"
+        "404":
+          description: Incident not found in this demo session
+  /opsforge/demo/reset:
+    post:
+      operationId: resetOpsforgeDemo
+      tags: [opsforge]
+      summary: Reset this demo session to the healthy baseline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnvironmentInput"
+      responses:
+        "200":
+          description: Reset simulation snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoState"
+  /opsforge/runbooks:
+    post:
+      operationId: createOpsforgeRunbook
+      tags: [opsforge]
+      summary: Create a runbook for this isolated session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRunbookInput"
+      responses:
+        "201":
+          description: Created runbook
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Runbook"
+  /opsforge/runbooks/{runbookId}:
+    patch:
+      operationId: updateOpsforgeRunbook
+      tags: [opsforge]
+      summary: Save a new version of a runbook
+      parameters:
+        - in: path
+          name: runbookId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRunbookInput"
+      responses:
+        "200":
+          description: Updated runbook with its revision history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Runbook"
+        "404":
+          description: Runbook not found in this demo session
+  /opsforge/runbooks/{runbookId}/execute:
+    post:
+      operationId: executeOpsforgeRunbook
+      tags: [opsforge]
+      summary: Execute a supported runbook against an active simulated incident
+      parameters:
+        - in: path
+          name: runbookId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecuteRunbookInput"
+      responses:
+        "200":
+          description: Runbook execution result and updated simulation state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemediationResult"
+        "404":
+          description: Runbook or incident not found in this demo session
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    Environment:
+      type: string
+      enum: [production, staging, development]
+    EnvironmentInput:
+      type: object
+      required: [environment]
+      properties:
+        environment:
+          $ref: "#/components/schemas/Environment"
+    FailureInput:
+      type: object
+      required: [environment, failureType]
+      properties:
+        environment:
+          $ref: "#/components/schemas/Environment"
+        failureType:
+          type: string
+          enum: [database-exhaustion, container-crash, memory-leak, dns-failure, network-latency, api-degradation, failed-deployment]
+    RemediationInput:
+      type: object
+      required: [actionId, mode]
+      properties:
+        actionId:
+          type: string
+          minLength: 1
+        mode:
+          type: string
+          enum: [dry-run, execute]
+    RunbookActionId:
+      type: string
+      enum:
+        - restore-connection-pool
+        - restart-unhealthy-pod
+        - replace-memory-pressure-pod
+        - restore-dns-resolver
+        - remove-injected-mesh-delay
+        - rollback-degraded-api-scenario
+        - rollback-failed-demo-release
+    CreateRunbookInput:
+      type: object
+      required: [environment, title, summary, actionId]
+      properties:
+        environment: { $ref: "#/components/schemas/Environment" }
+        title: { type: string, minLength: 3, maxLength: 100 }
+        summary: { type: string, minLength: 5, maxLength: 1000 }
+        actionId: { $ref: "#/components/schemas/RunbookActionId" }
+    UpdateRunbookInput:
+      type: object
+      required: [environment]
+      properties:
+        environment: { $ref: "#/components/schemas/Environment" }
+        title: { type: string, minLength: 3, maxLength: 100 }
+        summary: { type: string, minLength: 5, maxLength: 1000 }
+    ExecuteRunbookInput:
+      type: object
+      required: [environment, incidentId, mode]
+      properties:
+        environment: { $ref: "#/components/schemas/Environment" }
+        incidentId: { type: string, minLength: 1 }
+        mode: { type: string, enum: [dry-run, execute] }
+    MetricPoint:
+      type: object
+      required: [timestamp, cpu, memory, latencyMs, networkInMbps, networkOutMbps, availability]
+      properties:
+        timestamp: { type: string, format: date-time }
+        cpu: { type: number }
+        memory: { type: number }
+        latencyMs: { type: number }
+        networkInMbps: { type: number }
+        networkOutMbps: { type: number }
+        availability: { type: number }
+    Service:
+      type: object
+      required: [id, name, status, latencyMs, availability, region, dependencies]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [healthy, degraded, critical] }
+        latencyMs: { type: number }
+        availability: { type: number }
+        region: { type: string }
+        dependencies:
+          type: array
+          items: { type: string }
+    Container:
+      type: object
+      required: [id, name, cluster, namespace, podStatus, restarts, cpuPercent, memoryPercent, image, serviceId]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        cluster: { type: string }
+        namespace: { type: string }
+        podStatus: { type: string, enum: [Running, CrashLoopBackOff, OOMKilled, ImagePullBackOff, Pending] }
+        restarts: { type: integer }
+        cpuPercent: { type: number }
+        memoryPercent: { type: number }
+        image: { type: string }
+        serviceId: { type: string }
+    Incident:
+      type: object
+      required: [id, title, severity, status, environment, impactedServices, openedAt, acknowledgedAt, resolvedAt, summary, causeType]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        severity: { type: string, enum: [P1, P2, P3, P4] }
+        status: { type: string, enum: [active, acknowledged, resolved] }
+        environment: { $ref: "#/components/schemas/Environment" }
+        impactedServices:
+          type: array
+          items: { type: string }
+        openedAt: { type: string, format: date-time }
+        acknowledgedAt: { type: [string, "null"], format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        summary: { type: string }
+        causeType: { type: [string, "null"] }
+    LogEntry:
+      type: object
+      required: [id, timestamp, level, service, message, correlationId, incidentId, details]
+      properties:
+        id: { type: string }
+        timestamp: { type: string, format: date-time }
+        level: { type: string, enum: [INFO, WARN, ERROR, FATAL] }
+        service: { type: string }
+        message: { type: string }
+        correlationId: { type: string }
+        incidentId: { type: [string, "null"] }
+        details: { type: string }
+    Runbook:
+      type: object
+      required: [id, title, category, summary, actionId, version, revisions, executions]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        category: { type: string }
+        summary: { type: string }
+        actionId: { type: string }
+        version: { type: integer }
+        revisions:
+          type: array
+          items: { $ref: "#/components/schemas/RunbookRevision" }
+        executions:
+          type: array
+          items: { $ref: "#/components/schemas/RunbookExecution" }
+    RunbookRevision:
+      type: object
+      required: [version, title, summary, updatedAt]
+      properties:
+        version: { type: integer }
+        title: { type: string }
+        summary: { type: string }
+        updatedAt: { type: string, format: date-time }
+    RunbookExecution:
+      type: object
+      required: [id, incidentId, runbookVersion, mode, status, executedAt, summary, recoveryVerified]
+      properties:
+        id: { type: string }
+        incidentId: { type: string }
+        runbookVersion: { type: integer }
+        mode: { type: string, enum: [dry-run, execute] }
+        status: { type: string, enum: [dry-run-complete, simulated-recovery] }
+        executedAt: { type: string, format: date-time }
+        summary: { type: string }
+        recoveryVerified: { type: boolean }
+    DemoState:
+      type: object
+      required: [environment, generatedAt, simulationLabel, metrics, services, containers, incidents, logs, runbooks]
+      properties:
+        environment: { $ref: "#/components/schemas/Environment" }
+        generatedAt: { type: string, format: date-time }
+        simulationLabel: { type: string }
+        metrics:
+          type: array
+          items: { $ref: "#/components/schemas/MetricPoint" }
+        services:
+          type: array
+          items: { $ref: "#/components/schemas/Service" }
+        containers:
+          type: array
+          items: { $ref: "#/components/schemas/Container" }
+        incidents:
+          type: array
+          items: { $ref: "#/components/schemas/Incident" }
+        logs:
+          type: array
+          items: { $ref: "#/components/schemas/LogEntry" }
+        runbooks:
+          type: array
+          items: { $ref: "#/components/schemas/Runbook" }
+    Evidence:
+      type: object
+      required: [id, source, observedAt, observation, supports]
+      properties:
+        id: { type: string }
+        source: { type: string }
+        observedAt: { type: string, format: date-time }
+        observation: { type: string }
+        supports: { type: string }
+    Hypothesis:
+      type: object
+      required: [rank, cause, confidence, evidenceIds, explanation]
+      properties:
+        rank: { type: integer }
+        cause: { type: string }
+        confidence: { type: number }
+        evidenceIds:
+          type: array
+          items: { type: string }
+        explanation: { type: string }
+    RemediationAction:
+      type: object
+      required: [id, label, description, mode]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        description: { type: string }
+        mode: { type: string, enum: [dry-run, execute] }
+    Investigation:
+      type: object
+      required: [incident, evidence, hypotheses, actions, diagnosticNote]
+      properties:
+        incident: { $ref: "#/components/schemas/Incident" }
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/Evidence" }
+        hypotheses:
+          type: array
+          items: { $ref: "#/components/schemas/Hypothesis" }
+        actions:
+          type: array
+          items: { $ref: "#/components/schemas/RemediationAction" }
+        diagnosticNote: { type: string }
+    RemediationResult:
+      type: object
+      required: [status, summary, actionId, recoveryVerified, state]
+      properties:
+        status: { type: string, enum: [dry-run-complete, simulated-recovery] }
+        summary: { type: string }
+        actionId: { type: string }
+        recoveryVerified: { type: boolean }
+        state: { $ref: "#/components/schemas/DemoState" }
+

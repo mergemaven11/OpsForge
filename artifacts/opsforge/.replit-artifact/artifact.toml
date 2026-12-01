@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "OpsForge"
+description = "OpsForge is an interactive cloud reliability and incident intelligence portfolio. It demonstrates a deterministic, clearly labeled infrastructure simulation: inject a failure, investigate evidence, identify likely causes, run a confirmed simulated remediation, and verify recovery."
+version = "1.0.0"
+id = "artifacts/opsforge"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22408
+
+[services.development]
+run = "pnpm --filter @workspace/opsforge run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/opsforge", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/opsforge/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22408"
+BASE_PATH = "/"
