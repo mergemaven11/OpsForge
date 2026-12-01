@@ -88,6 +88,15 @@ PORT=5173 BASE_PATH=/ pnpm --filter @workspace/opsforge run dev
 
 Outside Replit, configure a same-origin reverse proxy for `/api` to the API server. The original Vite configuration does not provide this routing automatically.
 
+## Deploy the public site
+
+The Netlify frontend can use the Express API over HTTPS. The API persists each browser's simulation in PostgreSQL.
+
+1. Provision a PostgreSQL database for OpsForge. Run `DATABASE_URL=... pnpm --filter @workspace/db run push` from the repository root to initialize a new, empty database. Keep the connection string in the hosting provider's secret settings.
+2. Deploy the API to a container host. Build with the repository root as the Docker context and `artifacts/api-server/Dockerfile` as the Dockerfile. Set `DATABASE_URL` and a stable `SESSION_SECRET` shared by all replicas. Generate the secret with `openssl rand -hex 32` and store it in the API host's secret settings. Put the container behind HTTPS and expose its configured `PORT` (5000 by default). Use `/api/healthz` for the process health check.
+3. In Netlify, use the root `netlify.toml` and set `OPSFORGE_API_ORIGIN` to the API's HTTPS origin, such as `https://api.example.com`. Redeploy the site. The build puts the API rule ahead of the SPA rule, which keeps requests and session cookies on the Netlify site's origin. Leave `OPSFORGE_API_ORIGIN` unset for static-only deployments.
+4. Check that `/api/opsforge/demo/state?environment=production` on the **Netlify site** returns JSON and issues a secure session cookie. Inject an incident, reload, and confirm it persists. Open a private browser window and verify the incident is absent there.
+
 ## Verification
 
 ```bash

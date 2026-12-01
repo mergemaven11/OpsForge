@@ -1,0 +1,7 @@
+[build]
+  command = "PORT=3000 BASE_PATH=/ pnpm --filter @workspace/opsforge run build && node scripts/deployment/netlify-redirects.mjs"
+  publish = "artifacts/opsforge/dist/public"
+
+[build.environment]
+  NODE_VERSION = "24"
+  PNPM_VERSION = "10.34.9"

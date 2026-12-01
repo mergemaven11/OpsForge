@@ -5,6 +5,8 @@ const cookieName = "opsforge_demo_session";
 const thirtyDaysInMs = 30 * 24 * 60 * 60 * 1000;
 
 const opsforgeDemoSession: RequestHandler = (req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+
   if (!process.env.SESSION_SECRET) {
     req.log.error("SESSION_SECRET is not configured for the demo session.");
     res.status(503).json({ error: "The demo session is temporarily unavailable." });
