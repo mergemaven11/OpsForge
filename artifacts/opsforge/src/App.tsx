@@ -1,7 +1,7 @@
 import { type ReactNode, createContext, useContext, useState } from 'react';
 import { ClerkProvider, Show, SignIn, SignUp } from '@clerk/react';
 import { shadcn } from '@clerk/themes';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } from 'wouter';
 import {
   Area,
@@ -16,7 +16,7 @@ import {
   Activity, AlertTriangle, ArrowRight, Boxes, ChevronLeft, ChevronRight, CircleHelp, Cpu,
   Database, FileText, Gauge, GitBranch, Layers3, LifeBuoy, LockKeyhole,
   Network, RotateCcw, Search,
-  ShieldCheck, TerminalSquare, Timer, Workflow, Zap,
+  ShieldCheck, TerminalSquare, Timer, Workflow, Zap, Github, Star, BookOpen,
 } from 'lucide-react';
 import {
   Environment, FailureInputFailureType, RemediationInputMode,
@@ -136,6 +136,43 @@ function number(value?: number, digits = 0) { return typeof value === 'number' ?
 function titleCase(value?: string | null) { return value ? value.replace(/[-_]/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()) : 'Unclassified'; }
 function Brand() { return <Link href="/" className="brand"><span className="brand-mark"><Workflow size={18} strokeWidth={2.4} /></span>OPSFORGE</Link>; }
 
+const repositoryUrl = 'https://github.com/mergemaven11/OpsForge';
+function GitHubButton({ sidebar = false }: { sidebar?: boolean }) {
+  const stars = useQuery({
+    queryKey: ['opsforge-github-stars'],
+    queryFn: async () => {
+      const response = await fetch('https://api.github.com/repos/mergemaven11/OpsForge', { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('GitHub star count unavailable');
+      const data: { stargazers_count?: unknown } = await response.json();
+      if (typeof data.stargazers_count !== 'number' || !Number.isSafeInteger(data.stargazers_count) || data.stargazers_count < 0) throw new Error('Invalid star count');
+      return data.stargazers_count;
+    },
+    staleTime: 300000, retry: false, refetchOnWindowFocus: false,
+  });
+  return <a href={repositoryUrl} target="_blank" rel="noopener noreferrer" className={sidebar ? 'nav-link' : 'button secondary small'} aria-label={stars.data === undefined ? 'View OpsForge on GitHub' : `View OpsForge on GitHub, ${stars.data} stars`} title={stars.data === undefined ? 'GitHub star count unavailable or loading' : `${stars.data} GitHub stars`} data-testid={sidebar ? 'github-sidebar' : 'github-header'}><Github size={16} /><span>GitHub <Star size={12} style={{ display: 'inline', verticalAlign: 'middle' }} /> {stars.data === undefined ? '—' : stars.data.toLocaleString()}</span></a>;
+}
+const documentation = [
+  { id: 'getting-started', title: 'Getting started', paragraphs: ['OpsForge is an interactive cloud reliability and incident intelligence simulator. Open the demo, select an environment, and inspect the command center before injecting a supported failure. All infrastructure and outcomes are synthetic.', 'Use the environment selector to switch contexts. Your simulation is isolated to your browser session and environment. Reset restores the selected simulation to its healthy baseline.'] },
+  { id: 'incidents', title: 'Incident management', paragraphs: ['Inject a supported failure from the command center, then open Incidents and select the resulting record. Review severity, impacted services, evidence and ranked root-cause hypotheses. Acknowledge the incident before attempting recovery.', 'Choose a supported remediation and preview it with a dry run. Inspect the result before confirming simulated execution. Verify the resulting incident status and service health, then download the postmortem. Diagnostic confidence is a rule-match score, not a statistical probability.'] },
+  { id: 'containers', title: 'Containers and service health', paragraphs: ['Open Containers to inspect the simulated container inventory and status. Compare container symptoms with service health and incident evidence in the command center. OpsForge does not connect to Docker hosts or Kubernetes clusters.'] },
+  { id: 'logs', title: 'Structured logs', paragraphs: ['Open Structured logs to inspect recorded simulation events. Use the available filters to narrow the evidence and download filtered logs. Correlate timestamps and services with the incident investigation; a log entry alone does not establish root cause.'] },
+  { id: 'runbooks', title: 'Runbooks and remediation', paragraphs: ['Open Runbooks to review supported recovery guidance. Incident investigations expose the actions available for that failure. Dry runs preview simulated changes without executing them. Arbitrary shell commands and live infrastructure actions are not supported.'] },
+  { id: 'reliability', title: 'Reliability indicators', paragraphs: ['Open Reliability to review illustrative availability, latency and error-budget indicators. These values describe the simulation only, not real production service levels or contractual SLAs. Missing data should not be interpreted as healthy service.'] },
+  { id: 'api', title: 'API reference', paragraphs: ['The Express API uses session cookies and environment-scoped simulation state. Requests and responses follow the OpenAPI contract. Use the generated client or consult the contract for required fields and validation. The browser-only deployment may not expose a live API.'] },
+  { id: 'security', title: 'Security and privacy', paragraphs: ['The hosted API uses signed HTTP-only session cookies and PostgreSQL snapshots. Simulated changes are scoped to the session and environment. Optional Clerk authentication does not currently provide application-level role-based access control. Never enter production credentials or sensitive incident data.'] },
+  { id: 'troubleshooting', title: 'Troubleshooting', paragraphs: ['If the simulation cannot load, retry the connection and verify the selected environment. If a remediation is unavailable, review the incident evidence and supported actions. Reset only when you are ready to discard the current simulated state.', 'Static deployments can use a browser-only fallback; server persistence is not guaranteed in that mode. Documentation remains available independently of the simulation API. Report reproducible issues through the public repository.'] },
+];
+function Documentation() {
+  return <div className="landing"><nav className="landing-nav"><Brand /><div className="landing-links" style={{ flexWrap: 'wrap' }}><Link href="/docs">Docs</Link><GitHubButton /><Link href="/workspace" className="button small">Open demo <ArrowRight size={13} /></Link></div></nav>
+    <main className="page" style={{ maxWidth: 1000, margin: '0 auto', padding: '24px 16px', color: 'inherit' }}>
+      <PageHeader kicker="RESOURCES / USER GUIDE" title="OpsForge documentation" description="Learn how to investigate incidents, interpret evidence and verify simulated recovery." />
+      <div className="callout">SIMULATION ONLY · No live infrastructure is connected.</div>
+      <nav aria-label="Documentation contents" className="panel" style={{ padding: 20, marginTop: 16 }}><h2>On this page</h2><ul style={{ paddingLeft: 24 }}>{documentation.map(section => <li key={section.id} style={{ margin: '8px 0' }}><a href={'#' + section.id}>{section.title}</a></li>)}</ul></nav>
+      {documentation.map(section => <section key={section.id} id={section.id} className="panel" style={{ padding: 20, marginTop: 16, scrollMarginTop: 20 }}><h2>{section.title}</h2>{section.paragraphs.map(paragraph => <p key={paragraph} style={{ lineHeight: 1.7, marginTop: 12 }}>{paragraph}</p>)}{section.id === 'api' && <><ul style={{ paddingLeft: 20, overflowWrap: 'anywhere' }}>{['GET /api/opsforge/demo/state?environment=production','POST /api/opsforge/demo/failures','GET /api/opsforge/incidents/{incidentId}/investigation','POST /api/opsforge/incidents/{incidentId}/acknowledge','POST /api/opsforge/incidents/{incidentId}/remediate','POST /api/opsforge/demo/reset'].map(endpoint => <li key={endpoint}><code>{endpoint}</code></li>)}</ul><a href={repositoryUrl + '/blob/main/lib/api-spec/openapi.yaml'} target="_blank" rel="noopener noreferrer">Read the OpenAPI contract</a></>}</section>)}
+      <section className="panel" style={{ padding: 20, marginTop: 16 }}><h2>Developer resources</h2><p><a href={repositoryUrl + '/blob/main/README.md'}>Installation and deployment guide</a> · <a href={repositoryUrl + '/blob/main/ROADMAP.md'}>Roadmap</a> · <a href={repositoryUrl + '/issues'}>Report an issue</a></p></section>
+    </main></div>;
+}
+
 const navGroups = [
   { label: 'OPERATE', items: [
     { href: '/workspace', label: 'Command center', icon: Gauge },
@@ -165,7 +202,7 @@ function Shell({ children }: { children: ReactNode }) {
           const active = location === item.href || (item.href === '/incidents' && location.startsWith('/incidents/'));
           return <Link key={item.href} href={item.href} className={`nav-link${active ? ' active' : ''}`} data-testid={`link-nav-${item.label.toLowerCase().replaceAll(' ', '-')}`}><Icon /><span>{item.label}</span></Link>;
         })}
-      </div>)}</nav>
+      </div>)}<div><div className="nav-label">RESOURCES</div><Link href="/docs" className="nav-link" aria-label="Documentation"><BookOpen /><span>Documentation</span></Link><GitHubButton sidebar /></div></nav>
       <div className="side-bottom"><Link href="/architecture" className="nav-link"><CircleHelp /><span>About this demo</span></Link>
         <div className="session-box"><div className="tiny">RECRUITER SESSION</div><strong>Isolated simulation</strong><div className="tiny">State is scoped to this browser session.</div></div>
       </div>
@@ -237,7 +274,7 @@ function Landing() {
 }
 function LandingPage() {
   return <div className="landing">
-    <nav className="landing-nav"><Brand /><div className="landing-links"><Link href="/architecture">Architecture</Link>{clerkPubKey ? <><Link href="/sign-in">Sign in</Link><Link href="/sign-up" className="button small">Create account <ArrowRight size={13} /></Link></> : <Link href="/workspace" className="button small">Open demo <ArrowRight size={13} /></Link>}</div></nav>
+    <nav className="landing-nav"><Brand /><div className="landing-links" style={{ flexWrap: 'wrap' }}><Link href="/architecture">Architecture</Link><Link href="/docs" className="button secondary small"><BookOpen size={15} /> Docs</Link><GitHubButton />{clerkPubKey ? <><Link href="/sign-in">Sign in</Link><Link href="/sign-up" className="button small">Create account <ArrowRight size={13} /></Link></> : <Link href="/workspace" className="button small">Open demo <ArrowRight size={13} /></Link>}</div></nav>
     <section className="hero"><div><div className="hero-kicker">Reliability engineering, made inspectable</div><h1>Failure is a <em>signal.</em><br />Recovery is a craft.</h1><p>Step into an evidence-backed incident desk. Trigger a deterministic failure, trace the signal, and confirm a recovery — all inside an isolated simulation built for engineering conversations.</p>
       <div className="hero-actions"><Link href="/workspace" className="button">Launch recruiter demo <ArrowRight size={15} /></Link><Link href="/architecture" className="button secondary">Explore the system</Link></div>
       <div style={{ marginTop: 19, color: '#899991', font: '10px var(--app-font-mono)' }}>NO SIGN-IN REQUIRED · NO LIVE INFRASTRUCTURE</div>
@@ -465,6 +502,7 @@ function Router() {
   const routes = (
     <Switch>
       <Route path="/" component={Landing} />
+      <Route path="/docs" component={Documentation} />
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/workspace">{() => <Shell><Workspace /></Shell>}</Route>
