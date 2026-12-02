@@ -7,7 +7,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve, relative, extname, sep } from 'node:path';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(new URL('..', import.meta.url).pathname);
 const ignored = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', '.turbo', '.cache']);
 const errors = [];
 const markdown = [];
