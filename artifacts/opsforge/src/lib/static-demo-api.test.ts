@@ -81,7 +81,7 @@ test("concurrent distinct incidents preserve unrelated failure impact and append
   assert.ok(concurrent.metrics.at(-1).latencyMs > originalMetrics.at(-1).latencyMs);
   assert.ok(concurrent.metrics.at(-1).availability < originalMetrics.at(-1).availability);
   assert.deepEqual(concurrent.metrics.slice(0, originalMetrics.length), originalMetrics);
-  const injectionTimes = concurrent.metrics.map((point: {timestamp: string}) => Date.parse(point.timestamp));
+  const injectionTimes = concurrent.metrics.map((point: {timestamp: string | Date}) => new Date(point.timestamp).getTime());
   assert.ok(injectionTimes.every((t: number, index: number) => index === 0 || t > injectionTimes[index - 1]));
   assert.equal((await post("/demo/failures", { environment: "production", failureType: "memory-leak" })).status, 409);
 
@@ -103,7 +103,7 @@ test("concurrent distinct incidents preserve unrelated failure impact and append
   const recovered = await read();
   assert.ok(recovered.services.every((service: {status: string}) => service.status === "healthy"));
   assert.ok(recovered.containers.every((container: {podStatus: string}) => container.podStatus === "Running"));
-  const timestamps = recovered.metrics.map((point: {timestamp: string}) => Date.parse(point.timestamp));
+  const timestamps = recovered.metrics.map((point: {timestamp: string | Date}) => new Date(point.timestamp).getTime());
   assert.ok(timestamps.every((t: number, index: number) => index === 0 || t > timestamps[index - 1]));
 });
 
