@@ -2,7 +2,7 @@
 
 **Cloud Reliability & Incident Intelligence Platform**
 
-> **Full app completion coming soon.** OpsForge is an early public preview of the larger application we're building. We wanted to share its magic now: you can explore the available simulated incident response features today, while additional capabilities are still being built and verified.
+> **OpsForge Public Beta — Full app coming soon.** OpsForge is an public beta of the larger application we're building. We wanted to share its magic now: you can explore the available simulated incident response features today, while additional capabilities are still being built and verified.
 
 [Roadmap](ROADMAP.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issues](https://github.com/mergemaven11/OpsForge/issues)
 
