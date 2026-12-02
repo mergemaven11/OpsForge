@@ -25,7 +25,6 @@ import {
   remediateIncident,
   resetDemoState,
 } from "../lib/opsforge-simulation";
-import { StateConflictError } from "../lib/opsforge-errors";
 import { readDemoState, updateDemoState } from "../lib/opsforge-state-store";
 
 const router: IRouter = Router();
@@ -97,11 +96,6 @@ router.post("/opsforge/demo/failures", async (req, res): Promise<void> => {
     sessionId(res),
     parsed.data.environment as Environment,
     (current) => {
-      if (current.incidents.some((incident) => incident.status !== "resolved")) {
-        throw new StateConflictError(
-          "Resolve or reset the active demo incident before injecting another failure.",
-        );
-      }
       const next = injectFailure(current, parsed.data.failureType);
       return { state: next, result: next };
     },
