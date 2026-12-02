@@ -139,3 +139,7 @@ All infrastructure, metrics, incidents and recovery outcomes are synthetic. The 
 ## Author
 
 Built as an engineering portfolio project by [Tobias Scott](https://github.com/mergemaven11), showcasing software engineering, container diagnostics, cloud support and reliability engineering.
+
+## Platform direction
+
+OpsForge Public Beta is a synthetic incident intelligence simulator today. The [roadmap](ROADMAP.md) expands toward Docker and Kubernetes inventory, troubleshooting labs, correlated observability, exports and future opt-in connected infrastructure management. Connected mode will be read-only first, separately authorized, and is not available in the public beta.
