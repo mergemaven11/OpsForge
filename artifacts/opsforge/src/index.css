@@ -486,3 +486,8 @@ tbody tr:hover { background:hsl(var(--muted) / .45); }
     inset: -1px;
   }
 }
+
+/* Keep native select popups legible on the dark workspace theme. */
+.env-select, .filter-select { color-scheme: dark; background-color: hsl(var(--card)); color: hsl(var(--foreground)); }
+.env-select option, .filter-select option { background-color: hsl(var(--card)); color: hsl(var(--foreground)); }
+.env-select:focus-visible, .filter-select:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
