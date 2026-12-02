@@ -395,7 +395,7 @@ function projectHealth(state: DemoState): DemoState {
     const abnormal = impacting.find((rule) => rule.podStatus);
     return {
       ...container,
-      podStatus: abnormal?.podStatus ?? "Running",
+      podStatus: (abnormal?.podStatus ?? "Running") as DemoState["containers"][number]["podStatus"],
       cpuPercent: Math.min(100, (baselinePod?.cpuPercent ?? container.cpuPercent) + impacting.length * 12),
       memoryPercent: abnormal?.podStatus === "OOMKilled" ? 100 :
         Math.min(100, (baselinePod?.memoryPercent ?? container.memoryPercent) + impacting.length * 9),
