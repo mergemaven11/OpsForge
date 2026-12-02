@@ -464,7 +464,15 @@ export function injectFailure(current: DemoState, failureType: FailureType): Dem
   const next = projectHealth({
     ...current,
     generatedAt: now,
-    incidents: [incident, ...current.incidents].slice(0, MAX_HISTORY),
+    incidents: (() => {
+      const newest = [incident, ...current.incidents];
+      // Never evict an unresolved incident to satisfy the history bound.
+      const unresolved = newest.filter((item) => item.status !== "resolved");
+      const resolved = newest.filter((item) => item.status === "resolved")
+        .slice(0, MAX_HISTORY - unresolved.length);
+      const retainedIds = new Set([...unresolved, ...resolved].map((item) => item.id));
+      return newest.filter((item) => retainedIds.has(item.id));
+    })(),
     containers: current.containers.map((container) => ({
       ...container,
       restarts: container.restarts + (rule.podStatus === "CrashLoopBackOff" && container.serviceId === rule.serviceIds[0] ? 3 : 0),
