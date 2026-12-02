@@ -107,6 +107,35 @@ test("concurrent distinct incidents preserve unrelated failure impact and append
   assert.ok(timestamps.every((t: number, index: number) => index === 0 || t > timestamps[index - 1]));
 });
 
+test("all supported failures can be injected and recovered independently", async () => {
+  const types = [
+    "database-exhaustion", "container-crash", "memory-leak", "dns-failure",
+    "network-latency", "api-degradation", "failed-deployment",
+  ];
+  for (const failureType of types) {
+    const request = createStaticDemoFetch(async () =>
+      new Response("Unavailable", { status: 404 }));
+    const post = (path: string, body?: object) =>
+      request(base + path, { method: "POST", body: JSON.stringify(body) });
+    const injected = await post("/demo/failures", { environment: "production", failureType });
+    assert.equal(injected.status, 201, failureType);
+    const state = await injected.json();
+    const incident = state.incidents[0];
+    assert.ok(state.services.some((service: {status: string}) => service.status !== "healthy"));
+    const investigation = await (await request(base + "/incidents/" + incident.id + "/investigation")).json();
+    assert.ok(investigation.evidence.length > 0, failureType);
+    const actionId = investigation.actions[0].id;
+    const dry = await post("/incidents/" + incident.id + "/remediate", {actionId, mode: "dry-run"});
+    assert.equal(dry.status, 200);
+    const afterDry = await (await request(statePath)).json();
+    assert.equal(afterDry.incidents[0].status, "active", failureType);
+    const recovery = await post("/incidents/" + incident.id + "/remediate", {actionId, mode: "execute"});
+    assert.equal(recovery.status, 200, failureType);
+    const after = await (await request(statePath)).json();
+    assert.ok(after.services.every((service: {status: string}) => service.status === "healthy"), failureType);
+  }
+});
+
 test("concurrent failures enforce four-active limit and environment isolation", async () => {
   const request = createStaticDemoFetch(async () => new Response("Not found", { status: 404 }));
   const post = (failureType: string) => request(base + "/demo/failures", {
