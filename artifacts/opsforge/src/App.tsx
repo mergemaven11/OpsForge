@@ -181,6 +181,7 @@ const navGroups = [
     { href: '/containers', label: 'Containers', icon: Boxes },
     { href: '/logs', label: 'Structured logs', icon: TerminalSquare },
   ] },
+  { label: 'KUBERNETES', items: [{ href: '/kubernetes', label: 'Cluster overview', icon: Network }] },
   { label: 'UNDERSTAND', items: [
     { href: '/runbooks', label: 'Runbooks', icon: FileText },
     { href: '/reliability', label: 'Reliability', icon: Activity },
@@ -417,6 +418,33 @@ function IncidentDetail({ incidentId }: { incidentId?: string }) {
     </div>
   </main>;
 }
+function Kubernetes() {
+  const [namespace, setNamespace] = useState('all');
+  return <StatePage>{state => {
+    const namespaces = [...new Set(state.containers.map(c => c.namespace))].sort();
+    const pods = state.containers.filter(c => namespace === 'all' || c.namespace === namespace);
+    const clusters = [...new Set(pods.map(c => c.cluster))];
+    const unhealthy = pods.filter(c => c.podStatus.toLowerCase() !== 'running');
+    const serviceIds = new Set(pods.map(c => c.serviceId));
+    const services = state.services.filter(service => serviceIds.has(service.id));
+    const active = state.incidents.filter(i => i.status !== 'resolved');
+    const exportSnapshot = () => {
+      const data = { schemaVersion: 1, simulation: true, exportedAt: new Date().toISOString(), namespace, clusters, workloads: pods, services };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a'); link.href = url; link.download = 'opsforge-kubernetes-simulation.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    return <><PageHeader kicker="KUBERNETES / PUBLIC BETA" title="Kubernetes cluster overview" description="Explore simulated cluster workloads and their service health using the same state as the command center." action={<button className="button secondary small" onClick={exportSnapshot}>Export inventory JSON</button>} />
+      <PageIntro state={state} note="Synthetic inventory only. No Kubernetes API or live cluster is connected. Node and deployment objects are planned." />
+      <div className="metric-grid"><MetricCard label="Clusters" value={String(clusters.length)} meta="Observed workload clusters" icon={Network}/><MetricCard label="Workloads" value={String(pods.length)} meta="Selected namespace" icon={Boxes}/><MetricCard label="Non-running workloads" value={String(unhealthy.length)} meta="Current pod status" icon={AlertTriangle}/><MetricCard label="Open incidents" value={String(active.length)} meta="Current environment, all namespaces" icon={Activity}/></div>
+      <section className="panel"><div className="panel-title"><h2>Workload inventory</h2><label>Namespace <select className="filter-select" value={namespace} onChange={e => setNamespace(e.target.value)}><option value="all">All namespaces</option>{namespaces.map(n => <option key={n}>{n}</option>)}</select></label></div>
+      {pods.length ? <div className="table-wrap"><table><thead><tr><th>Pod</th><th>Cluster</th><th>Namespace</th><th>Status</th><th>Restarts</th><th>CPU</th><th>Memory</th><th>Service</th></tr></thead><tbody>{pods.map(c => <tr key={c.id}><td>{c.name}</td><td>{c.cluster}</td><td>{c.namespace}</td><td><Status value={c.podStatus}/></td><td>{c.restarts}</td><td>{pct(c.cpuPercent,1)}</td><td>{pct(c.memoryPercent,1)}</td><td>{c.serviceId}</td></tr>)}</tbody></table></div> : <Empty title="No workloads in this selection"/>}</section>
+      <section className="panel" style={{marginTop:15}}><div className="panel-title"><h2>Associated service health</h2><Link href="/incidents">Investigate incidents</Link></div>{services.length ? <div className="table-wrap"><table><thead><tr><th>Service</th><th>Status</th><th>Latency</th><th>Availability</th></tr></thead><tbody>{services.map(service => <tr key={service.id}><td>{service.name}</td><td><Status value={service.status}/></td><td>{number(service.latencyMs)} ms</td><td>{pct(service.availability)}</td></tr>)}</tbody></table></div> : <Empty title="No associated services"/>}</section>
+      <div style={{marginTop:15}}><TrendChart metrics={state.metrics} field="availability" title="Environment availability" colorLabel="SIMULATED · ALL NAMESPACES"/></div>
+      <section className="panel" style={{marginTop:15}}><div className="panel-title"><h2>Environment incidents</h2><Link href="/workspace">Inject simulated failure</Link></div><IncidentList incidents={active}/></section>
+    </>;
+  }}</StatePage>;
+}
+
 function Containers() {
   const [search, setSearch] = useState('');
   const [podStatus, setPodStatus] = useState('all');
@@ -510,6 +538,7 @@ function Router() {
       <Route path="/incidents">{() => <Shell><Incidents /></Shell>}</Route>
       <Route path="/incidents/:incidentId">{(params) => <Shell><IncidentDetail incidentId={params.incidentId} /></Shell>}</Route>
       <Route path="/containers">{() => <Shell><Containers /></Shell>}</Route>
+      <Route path="/kubernetes">{() => <Shell><Kubernetes /></Shell>}</Route>
       <Route path="/logs">{() => <Shell><Logs /></Shell>}</Route>
       <Route path="/runbooks">{() => <Shell><Runbooks /></Shell>}</Route>
       <Route path="/reliability">{() => <Shell><Reliability /></Shell>}</Route>

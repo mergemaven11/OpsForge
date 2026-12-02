@@ -71,8 +71,8 @@ OpsForge aims to combine infrastructure visibility and management with incident 
 ### Delivery sequence
 
 - [ ] P0: [Simulation fidelity, concurrent failures and exports (#31)](https://github.com/mergemaven11/OpsForge/issues/31).
-- [ ] P1: [Kubernetes simulation inventory and topology (#33)](https://github.com/mergemaven11/OpsForge/issues/33).
-- [ ] P1: [Kubernetes failure scenarios and recovery (#34)](https://github.com/mergemaven11/OpsForge/issues/34).
+- [ ] P0: [Kubernetes simulation inventory and topology (#33)](https://github.com/mergemaven11/OpsForge/issues/33).
+- [ ] P0: [Kubernetes failure scenarios and recovery (#34)](https://github.com/mergemaven11/OpsForge/issues/34).
 - [ ] P1: [Docker simulation management (#35)](https://github.com/mergemaven11/OpsForge/issues/35).
 - [ ] P2: [Kubernetes and Docker guided labs and exports (#36)](https://github.com/mergemaven11/OpsForge/issues/36).
 - [ ] P3: [Connected Docker read-only integration (#37)](https://github.com/mergemaven11/OpsForge/issues/37).
