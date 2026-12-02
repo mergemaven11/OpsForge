@@ -337,7 +337,7 @@ function Workspace() {
             {Object.values(FailureInputFailureType).map((type) => <option key={type} value={type}>{titleCase(type)}</option>)}
           </select>
           <button className="button danger" disabled={inject.isPending} onClick={() => inject.mutate({ data: { environment, failureType } }, { onSuccess: refresh })} data-testid="button-inject-failure"><Zap size={14} />{inject.isPending ? 'Injecting…' : 'Inject simulated failure'}</button>
-          {inject.isError && <p role="alert" className="metric-meta" style={{ color: 'hsl(var(--destructive))', marginTop: 9 }}>{state.incidents.some(incident => incident.status !== 'resolved') ? 'An incident is already open. Resolve it or reset the simulation before injecting another failure. Concurrent failures are planned.' : 'Failure injection failed. Check the simulation connection and try again.'}</p>}
+          {inject.isError && <p role="alert" className="metric-meta" style={{ color: 'hsl(var(--destructive))', marginTop: 9 }}>{state.incidents.some(incident => incident.status !== 'resolved' && incident.causeType === failureType) ? 'This failure is already active. Resolve that incident before injecting it again.' : state.incidents.filter(incident => incident.status !== 'resolved').length >= 4 ? 'The simulation supports four active incidents. Resolve one before injecting another.' : 'Failure injection failed. Check the simulation connection and try again.'}</p>}
           {inject.isSuccess && <p className="metric-meta" style={{ marginTop: 9 }}>Simulation state updated and evidence is being correlated.</p>}
         </div></section>
       </div>
