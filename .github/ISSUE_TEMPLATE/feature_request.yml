@@ -1,0 +1,31 @@
+name: Feature proposal
+description: Suggest a scoped feature with measurable acceptance criteria
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What user or engineering problem needs solving?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Include UI/API behavior and how this remains a safe simulation.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] Observable result\n- [ ] Negative-path test\n- [ ] Documentation updated"
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and risks
+      description: Existing issue numbers, security risks, deployment requirements, and costs
