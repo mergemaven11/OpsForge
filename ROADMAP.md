@@ -59,6 +59,29 @@ Acceptance: every transition is validated server-side and recorded; arbitrary sh
 - [ ] Accessibility and responsive layout verification.
 - [ ] Publish release notes with verified capabilities and known limitations.
 
+## Platform expansion — Docker and Kubernetes
+
+OpsForge aims to combine infrastructure visibility and management with incident intelligence and guided reliability exercises. Portainer is a useful comparison for management capabilities, not a claim of feature parity.
+
+### Operating modes
+
+- **Public beta / simulation:** synthetic resources, deterministic failures, correlated telemetry, safe recovery and exports. No live infrastructure access.
+- **Connected infrastructure (future):** opt-in, read-only first, separately authenticated and authorized. Mutations require a later security review and explicit approvals.
+
+### Delivery sequence
+
+- [ ] P0: [Simulation fidelity, concurrent failures and exports (#31)](https://github.com/mergemaven11/OpsForge/issues/31).
+- [ ] P1: [Kubernetes simulation inventory and topology (#33)](https://github.com/mergemaven11/OpsForge/issues/33).
+- [ ] P1: [Kubernetes failure scenarios and recovery (#34)](https://github.com/mergemaven11/OpsForge/issues/34).
+- [ ] P1: [Docker simulation management (#35)](https://github.com/mergemaven11/OpsForge/issues/35).
+- [ ] P2: [Kubernetes and Docker guided labs and exports (#36)](https://github.com/mergemaven11/OpsForge/issues/36).
+- [ ] P3: [Connected Docker read-only integration (#37)](https://github.com/mergemaven11/OpsForge/issues/37).
+- [ ] P4: [Connected Kubernetes read-only integration (#38)](https://github.com/mergemaven11/OpsForge/issues/38).
+- [ ] P5: [Multi-cluster and environment management (#39)](https://github.com/mergemaven11/OpsForge/issues/39).
+- [ ] P6: [Authorized infrastructure actions and enterprise controls (#40)](https://github.com/mergemaven11/OpsForge/issues/40).
+
+Connected mode is gated on isolation, RBAC, audit, credential handling and disposable integration tests. No paid resources or production connections are authorized by this roadmap.
+
 ## Definition of done
 
 Each milestone requires implementation, tests, documentation, passing applicable CI, review and merge. Do not mark planned features complete without evidence. Do not provision paid infrastructure without approval.
