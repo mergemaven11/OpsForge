@@ -1,6 +1,6 @@
 # OpsForge roadmap
 
-OpsForge is a cloud reliability and incident intelligence portfolio simulator. All infrastructure and recovery outcomes are synthetic. **Full app completion coming soon.** The current public preview lets visitors experience OpsForge's core simulated incident response journey now, while we build and verify the complete application. We wanted to share its magic early. This roadmap describes planned work, not verified delivery.
+OpsForge is a cloud reliability and incident intelligence portfolio simulator. All infrastructure and recovery outcomes are synthetic. **OpsForge Public Beta — Full app coming soon.** The current public beta lets visitors experience OpsForge's core simulated incident response journey now, while we build and verify the complete application. We wanted to share its magic early. This roadmap describes planned work, not verified delivery.
 
 ## Current baseline
 
