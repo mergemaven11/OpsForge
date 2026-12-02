@@ -1,0 +1,41 @@
+name: Bug report
+description: Report reproducible behavior in the OpsForge simulator or public docs
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "OpsForge is an isolated simulation; do not submit real secrets or customer incident data."
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include relevant UI errors or sanitized API responses.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      placeholder: "1. Open ...\n2. Select ...\n3. Click ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options: [Landing page, Documentation, Incidents, Containers, Logs, Runbooks, Reliability, Architecture, API, Deployment, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Build SHA or deployment URL
+      description: If known; never submit credentials
