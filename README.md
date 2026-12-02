@@ -2,6 +2,10 @@
 
 **Cloud Reliability & Incident Intelligence Platform**
 
+> **Full app completion coming soon.** OpsForge is an early public preview of the larger application we're building. We wanted to share its magic now: you can explore the available simulated incident response features today, while additional capabilities are still being built and verified.
+
+[Roadmap](ROADMAP.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issues](https://github.com/mergemaven11/OpsForge/issues)
+
 An interactive engineering portfolio demonstrating infrastructure diagnostics, incident response, evidence-based root-cause analysis and simulated recovery. Explore realistic failure scenarios without accessing or modifying real infrastructure.
 
 ![OpsForge landing page](screenshots/opsforge-home.jpg)
