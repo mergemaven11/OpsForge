@@ -25,3 +25,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: node --test scripts/deployment/netlify-redirects.test.mjs
+      - name: Simulator lifecycle regression tests
+        run: pnpm --filter @workspace/opsforge exec node scripts/test-demo.mjs

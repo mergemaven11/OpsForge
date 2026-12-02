@@ -364,115 +364,128 @@ export function createBaselineState(environment: Environment): DemoState {
   return state;
 }
 
-function applyFailureTelemetry(
-  state: DemoState,
-  failureType: FailureType,
-): void {
-  state.metrics = state.metrics.map((point, index) => {
-    if (index < state.metrics.length - 6) return point;
-    const latestFactor = 1 + (index - (state.metrics.length - 6) + 1) * 0.12;
-    const next = { ...point };
-    switch (failureType) {
-      case "database-exhaustion":
-        next.cpu = Math.min(98, Math.round(point.cpu + 18 * latestFactor));
-        next.latencyMs = Math.round(point.latencyMs + 280 * latestFactor);
-        next.availability = Math.max(96, Number((point.availability - 0.35 * latestFactor).toFixed(2)));
-        break;
-      case "container-crash":
-      case "failed-deployment":
-        next.latencyMs = Math.round(point.latencyMs + 180 * latestFactor);
-        next.availability = Math.max(97, Number((point.availability - 0.25 * latestFactor).toFixed(2)));
-        break;
-      case "memory-leak":
-        next.memory = Math.min(100, Math.round(point.memory + 12 * latestFactor));
-        next.cpu = Math.min(98, Math.round(point.cpu + 11 * latestFactor));
-        break;
-      case "dns-failure":
-        next.latencyMs = Math.round(point.latencyMs + 240 * latestFactor);
-        next.availability = Math.max(95, Number((point.availability - 0.55 * latestFactor).toFixed(2)));
-        break;
-      case "network-latency":
-        next.latencyMs = Math.round(point.latencyMs + 650);
-        next.networkInMbps = Math.round(point.networkInMbps * 0.78);
-        break;
-      case "api-degradation":
-        next.cpu = Math.min(98, Math.round(point.cpu + 23 * latestFactor));
-        next.latencyMs = Math.round(point.latencyMs + 210 * latestFactor);
-        next.availability = Math.max(94, Number((point.availability - 0.8 * latestFactor).toFixed(2)));
-        break;
-    }
-    return next;
-  });
+const MAX_ACTIVE_INCIDENTS = 4;
+const MAX_HISTORY = 120;
+const MAX_METRIC_SAMPLES = 120;
+
+function currentRules(state: DemoState) {
+  return state.incidents
+    .filter((incident) => incident.status !== "resolved" && incident.causeType && incident.causeType in failureRules)
+    .map((incident) => failureRules[incident.causeType as FailureType]);
 }
 
-export function injectFailure(
-  current: DemoState,
-  failureType: FailureType,
-): DemoState {
-  if (current.incidents.some((incident) => incident.status !== "resolved")) {
-    throw new Error("An unresolved simulated incident already exists.");
+/** Health is a projection of every outstanding incident, not a mutation of a prior snapshot. */
+function projectHealth(state: DemoState): DemoState {
+  const rules = currentRules(state);
+  const baseline = buildBaseState(state.environment, state.generatedAt.getTime());
+  const services = baseline.services.map((service) => {
+    const impacting = rules.filter((rule) => rule.serviceIds.includes(service.id));
+    if (impacting.length === 0) return service;
+    const critical = impacting.some((rule) => rule.serviceIds[0] === service.id);
+    return {
+      ...service,
+      status: critical ? "critical" as const : "degraded" as const,
+      latencyMs: Math.max(service.latencyMs, ...impacting.map((rule) => rule.cause === "network-latency" ? 688 : 340)),
+      availability: Math.max(90, Number((service.availability - impacting.length * 1.27).toFixed(2))),
+    };
+  });
+  const containers = state.containers.map((container) => {
+    const baselinePod = baseline.containers.find((item) => item.id === container.id);
+    const impacting = rules.filter((rule) => rule.serviceIds.includes(container.serviceId));
+    const abnormal = impacting.find((rule) => rule.podStatus);
+    return {
+      ...container,
+      podStatus: (abnormal?.podStatus ?? "Running") as DemoState["containers"][number]["podStatus"],
+      cpuPercent: Math.min(100, (baselinePod?.cpuPercent ?? container.cpuPercent) + impacting.length * 12),
+      memoryPercent: abnormal?.podStatus === "OOMKilled" ? 100 :
+        Math.min(100, (baselinePod?.memoryPercent ?? container.memoryPercent) + impacting.length * 9),
+    };
+  });
+  return { ...state, services, containers };
+}
+
+/** Event-aligned samples preserve historical signals and keep time strictly increasing. */
+function appendTelemetry(state: DemoState): DemoState {
+  const rules = currentRules(state);
+  const previous = state.metrics.at(-1);
+  const timestamp = new Date(Math.max(Date.now(), (previous?.timestamp.getTime() ?? 0) + 1));
+  const point = buildMetricPoint(timestamp, state.metrics.length);
+  for (const rule of rules) {
+    switch (rule.cause) {
+      case "database-exhaustion":
+        point.cpu += 18; point.latencyMs += 280; point.availability -= 0.35; break;
+      case "container-crash":
+      case "failed-deployment":
+        point.latencyMs += 180; point.availability -= 0.25; break;
+      case "memory-leak":
+        point.memory += 20; point.cpu += 11; point.latencyMs += 95; point.availability -= 0.18; break;
+      case "dns-failure":
+        point.latencyMs += 240; point.availability -= 0.55; break;
+      case "network-latency":
+        point.latencyMs += 650; point.networkInMbps *= 0.78; point.availability -= 0.2; break;
+      case "api-degradation":
+        point.cpu += 23; point.latencyMs += 210; point.availability -= 0.8; break;
+    }
+  }
+  point.cpu = Math.min(100, Math.round(point.cpu));
+  point.memory = Math.min(100, Math.round(point.memory));
+  point.networkInMbps = Math.max(0, Math.round(point.networkInMbps));
+  point.latencyMs = Math.round(point.latencyMs);
+  point.availability = Number(Math.max(0, Math.min(100, point.availability)).toFixed(2));
+  return { ...state, generatedAt: timestamp, metrics: [...state.metrics, point].slice(-MAX_METRIC_SAMPLES) };
+}
+
+export function injectFailure(current: DemoState, failureType: FailureType): DemoState {
+  const rule = failureRules[failureType];
+  if (!rule) throw new InvalidSimulationActionError("Unsupported simulation failure type.");
+  const open = current.incidents.filter((incident) => incident.status !== "resolved");
+  if (open.some((incident) => incident.causeType === failureType)) {
+    throw new StateConflictError("This scenario is already active. Resolve it before injecting the same failure again.");
+  }
+  if (open.length >= MAX_ACTIVE_INCIDENTS) {
+    throw new StateConflictError("Four incidents are already active. Resolve an incident before injecting another failure.");
   }
 
-  const rule = failureRules[failureType];
   const now = new Date();
   const incidentId = `inc-${crypto.randomUUID()}`;
-  const impactedServices = rule.serviceIds.map((id) => serviceNames[id] ?? id);
   const incident: Incident = {
     id: incidentId,
     title: rule.title,
     severity: rule.severity,
     status: "active",
     environment: current.environment,
-    impactedServices,
+    impactedServices: rule.serviceIds.map((id) => serviceNames[id] ?? id),
     openedAt: now,
     acknowledgedAt: null,
     resolvedAt: null,
     summary: `${rule.title}. A deterministic failure was injected into the isolated ${current.environment} simulation.`,
     causeType: failureType,
   };
-
-  const next: DemoState = {
+  const next = projectHealth({
     ...current,
     generatedAt: now,
-    incidents: [incident, ...current.incidents],
-    services: current.services.map((service) => {
-      if (!rule.serviceIds.includes(service.id)) return service;
-      const rootService = service.id === rule.serviceIds[0];
-      return {
-        ...service,
-        status: rootService ? "critical" : "degraded",
-        latencyMs: Math.max(service.latencyMs, failureType === "network-latency" ? 688 : 340),
-        availability: Math.min(service.availability, 98.7),
-      };
-    }),
-    containers: current.containers.map((container) => {
-      if (!rule.podStatus || !rule.serviceIds.includes(container.serviceId)) {
-        return container;
-      }
-      return {
-        ...container,
-        podStatus: rule.podStatus,
-        restarts: container.restarts + (rule.podStatus === "CrashLoopBackOff" ? 3 : 0),
-        memoryPercent:
-          rule.podStatus === "OOMKilled" ? 100 : container.memoryPercent,
-      };
-    }),
-  };
-
-  applyFailureTelemetry(next, failureType);
-  next.logs = [
-    addLog(
-      next,
-      rule.severity === "P1" ? "FATAL" : "ERROR",
-      serviceNames[rule.serviceIds[0]] ?? rule.serviceIds[0],
-      rule.message,
-      incidentId,
-      { ...rule.details, incidentId, environment: current.environment },
-      now,
-    ),
+    incidents: (() => {
+      const newest = [incident, ...current.incidents];
+      // Never evict an unresolved incident to satisfy the history bound.
+      const unresolved = newest.filter((item) => item.status !== "resolved");
+      const resolved = newest.filter((item) => item.status === "resolved")
+        .slice(0, MAX_HISTORY - unresolved.length);
+      const retainedIds = new Set([...unresolved, ...resolved].map((item) => item.id));
+      return newest.filter((item) => retainedIds.has(item.id));
+    })(),
+    containers: current.containers.map((container) => ({
+      ...container,
+      restarts: container.restarts + (rule.podStatus === "CrashLoopBackOff" && container.serviceId === rule.serviceIds[0] ? 3 : 0),
+    })),
+  });
+  const updated = appendTelemetry(next);
+  updated.logs = [
+    addLog(updated, rule.severity === "P1" ? "FATAL" : "ERROR",
+      serviceNames[rule.serviceIds[0]] ?? rule.serviceIds[0], rule.message,
+      incidentId, { ...rule.details, incidentId, environment: current.environment }, updated.generatedAt),
     ...current.logs,
-  ];
-  return next;
+  ].slice(0, MAX_HISTORY);
+  return updated;
 }
 
 export function acknowledgeIncident(
@@ -579,16 +592,6 @@ export function investigateIncident(
   };
 }
 
-function addRecoveryTelemetry(
-  metrics: DemoState["metrics"],
-): DemoState["metrics"] {
-  const now = Date.now();
-  const recoverySamples = Array.from({ length: 3 }, (_, index) =>
-    buildMetricPoint(new Date(now - (2 - index) * 30_000), metrics.length + index),
-  );
-  return [...metrics.slice(-21), ...recoverySamples];
-}
-
 export function remediateIncident(
   state: DemoState,
   incidentId: string,
@@ -596,101 +599,54 @@ export function remediateIncident(
   mode: "dry-run" | "execute",
 ): { state: DemoState; result: RemediationResult } | undefined {
   const incident = state.incidents.find((item) => item.id === incidentId);
-  if (!incident || !incident.causeType || !(incident.causeType in failureRules)) {
-    return undefined;
-  }
-  if (incident.status === "resolved") {
-    throw new StateConflictError("This incident is already resolved.");
-  }
-
+  if (!incident || !incident.causeType || !(incident.causeType in failureRules)) return undefined;
+  if (incident.status === "resolved") throw new StateConflictError("This incident is already resolved.");
   const rule = failureRules[incident.causeType as FailureType];
   if (rule.actionId !== actionId) {
-    throw new InvalidSimulationActionError(
-      "That remediation action does not match the recorded evidence.",
-    );
+    throw new InvalidSimulationActionError("That remediation action does not match the recorded evidence.");
   }
-
   if (mode === "dry-run") {
     return {
       state,
-      result: {
-        status: "dry-run-complete",
+      result: { status: "dry-run-complete",
         summary: `${rule.actionLabel} passed a dry-run check. No simulated state was changed.`,
-        actionId,
-        recoveryVerified: false,
-        state,
-      },
+        actionId, recoveryVerified: false, state },
     };
   }
-
   const now = new Date();
-  const next: DemoState = {
+  const changed = {
     ...state,
     generatedAt: now,
-    services: state.services.map((service) => ({
-      ...service,
-      status: "healthy",
-      latencyMs:
-        service.id === "edge-gateway"
-          ? 38
-          : service.id === "postgres-primary"
-            ? 12
-            : service.id === "dns-resolver"
-              ? 2
-              : service.id === "queue-worker"
-                ? 118
-                : 91,
-      availability: 99.97,
-    })),
+    incidents: state.incidents.map((item) =>
+      item.id === incidentId ? { ...item, status: "resolved" as const, resolvedAt: now } : item),
     containers: state.containers.map((container) => ({
       ...container,
-      podStatus: "Running",
-      memoryPercent:
-        container.serviceId === "queue-worker" ? 61 : container.memoryPercent,
-      restarts:
-        container.serviceId === "queue-worker"
-          ? container.restarts + 1
-          : container.restarts,
+      restarts: container.restarts + (
+        rule.podStatus && rule.podStatus !== "CrashLoopBackOff" &&
+        container.serviceId === rule.serviceIds[0] ? 1 : 0),
     })),
-    incidents: state.incidents.map((item) =>
-      item.id === incidentId
-        ? { ...item, status: "resolved", resolvedAt: now }
-        : item,
-    ),
-    metrics: addRecoveryTelemetry(state.metrics),
   };
+  const next = appendTelemetry(projectHealth(changed));
+  // Verification is scoped to the resolved incident; other failures may still be active.
+  const recoveryVerified = next.incidents.find((item) => item.id === incidentId)?.status === "resolved";
+  const remaining = next.incidents.filter((item) => item.status !== "resolved").length;
   next.logs = [
-    addLog(
-      next,
-      "INFO",
-      "remediation-simulator",
-      `${rule.actionLabel} completed. Simulated health checks returned to baseline.`,
-      incidentId,
-      {
-        event: "remediation.simulated",
-        actionId,
-        recoveryVerified: true,
-        externalSystemsTouched: false,
-      },
-      now,
-    ),
+    addLog(next, "INFO", "remediation-simulator",
+      `${rule.actionLabel} completed. ${remaining} other active simulated incident(s) remain.`,
+      incidentId, { event: "remediation.simulated", actionId,
+        recoveryVerified, remainingActiveIncidents: remaining, externalSystemsTouched: false }, next.generatedAt),
     ...state.logs,
-  ];
-
-  const recoveryVerified =
-    next.services.every((service) => service.status === "healthy") &&
-    next.containers.every((container) => container.podStatus === "Running") &&
-    next.incidents.find((item) => item.id === incidentId)?.status === "resolved";
-  const result: RemediationResult = {
-    status: "simulated-recovery",
-    summary: recoveryVerified
-      ? "The simulated remediation completed and post-action health checks passed."
-      : "The simulated remediation ran, but the post-action health checks did not confirm recovery.",
-    actionId,
-    recoveryVerified,
+  ].slice(0, MAX_HISTORY);
+  return {
     state: next,
+    result: {
+      status: "simulated-recovery",
+      summary: remaining
+        ? `This incident was resolved. ${remaining} other simulated incident(s) still affect service health.`
+        : "The simulated remediation completed and post-action health checks passed.",
+      actionId, recoveryVerified: Boolean(recoveryVerified), state: next,
+    },
   };
-  return { state: next, result };
 }
 
 export function resetDemoState(environment: Environment): DemoState {

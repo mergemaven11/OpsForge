@@ -67,9 +67,6 @@ export function createStaticDemoFetch(network: FetchTransport = fetch): FetchTra
       if (!parsed.success) return errorResponse(400, parsed.error.message);
       const { environment, failureType } = parsed.data;
       const current = getState(environment);
-      if (current.incidents.some((incident) => incident.status !== "resolved")) {
-        return errorResponse(409, "Resolve or reset the active demo incident before injecting another failure.");
-      }
       const state = injectFailure(current, failureType);
       states.set(environment, state);
       return Response.json(state, { status: 201 });
